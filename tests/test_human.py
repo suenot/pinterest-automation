@@ -103,6 +103,34 @@ def test_clipboard_round_trip_and_restore():
         assert human.read_clipboard() == before
 
 
+class Typed:
+    """A page that writes down what arrived and adds up the pauses."""
+
+    def __init__(self):
+        self.keyboard, self.typed, self.inserted, self.keys, self.waited = self, [], [], [], 0
+
+    async def type(self, text):
+        self.typed.append(text)
+        self.keys.append(text)
+
+    async def insert_text(self, text):
+        self.inserted.append(text)
+        self.keys.append(text)
+
+    async def wait_for_timeout(self, pause):
+        self.waited += pause
+
+
+async def test_a_message_is_typed_key_by_key_and_never_sends_itself():
+    for text in ("Привет, Ann\r\n\r\nbye \U0001F334", "x" * 1000):
+        page = Typed()
+        await human.type_message(page, text, random.Random(3))
+        assert page.keys == list(text.replace("\r\n", "\n"))
+        # Enter sends on Pinterest, also with Shift, so a line break is never a key.
+        assert set(page.inserted) <= {"\n"} and "\n" not in page.typed
+        assert page.waited <= human.MESSAGE_LIMIT_MS + 1
+
+
 def test_no_fabricated_or_keystrokeless_input_in_the_publisher():
     """Text must arrive the way a person's text arrives.
 

@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows Keep
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-24
+
+### Added
+
+- Direct messages. The new command `pinterest-automation` signs in, lists conversations, reads and sends messages, and serves them to an inbox application over a local HTTP API with new-message events. It is built on [inbox-automation](https://github.com/suenot/inbox-automation), the core shared with linkedin-automation, x-automation and instagram-automation, so the API is the same. Read marks and everything else the page writes about messages stay on this computer, except the one message that was asked for. Not yet checked with real conversations or a real send; see Limits in the README.
+- `human.type_message`: types a chat message key by key and never presses Enter, which sends on Pinterest, also with Shift.
+
 ### Fixed
 
 - Enter a Pin field again when the editor drops it. Pinterest re-renders the
