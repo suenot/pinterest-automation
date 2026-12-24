@@ -24,7 +24,7 @@ uv run pinterest-automation --version
 
 Publishing also needs `ffmpeg`: `ffprobe` inspects the video. On Linux install the platform packages Camoufox requires, too.
 
-Dependencies are pinned in `pyproject.toml` and `uv.lock`: Camoufox 0.5.7 with its paired browser 156.0.1-beta.34, Playwright 1.60.0, [inbox-automation](https://github.com/suenot/inbox-automation) 0.1.0 and [metadata-automation](https://github.com/suenot/metadata-automation) 0.2.0. `CAMOUFOX_EXECUTABLE_PATH` selects an already installed paired browser.
+Dependencies are pinned in `pyproject.toml` and `uv.lock`: Camoufox 0.5.7 with its paired browser 156.0.1-beta.34, Playwright 1.60.0, [inbox-automation](https://github.com/suenot/inbox-automation) 0.3.0 and [metadata-automation](https://github.com/suenot/metadata-automation) 0.2.0. `CAMOUFOX_EXECUTABLE_PATH` selects an already installed paired browser.
 
 The two commands keep separate browser profiles, so sign in once for each one you use.
 
@@ -43,12 +43,12 @@ A browser window opens. Sign in there; the window closes by itself. The password
 Every command prints one line of JSON to stdout; diagnostics go to stderr.
 
 ```sh
-pinterest-automation accounts
-pinterest-automation conversations --account main --limit 20
-pinterest-automation messages --account main --conversation 1234567890 --limit 20 [--before MESSAGE_ID]
-pinterest-automation send --account main --conversation 1234567890 --request-id hello-1 --text "Hello" [--dry-run]
-pinterest-automation status --account main --request-id hello-1
-pinterest-automation logout --account main
+uv run pinterest-automation accounts
+uv run pinterest-automation conversations --account main --limit 20
+uv run pinterest-automation messages --account main --conversation 1234567890 --limit 20
+uv run pinterest-automation send --account main --conversation 1234567890 --request-id hello-1 --text "Hello"
+uv run pinterest-automation status --account main --request-id hello-1
+uv run pinterest-automation logout --account main
 ```
 
 | Exit code | Meaning |
@@ -58,14 +58,17 @@ pinterest-automation logout --account main
 | 3 | Failed before anything was sent |
 | 4 | The message left, but Pinterest did not confirm it. Look at the conversation; the same request is never sent again |
 
-A `--request-id` names one message. Repeating the command returns the first result and does not send twice. `--dry-run` types the message, checks it, clears the field and does not click Send.
+`messages --before MESSAGE_ID` reads the messages before that one.
+
+A `--request-id` names one message. Once the message has left, repeating the command returns the first result and does not send twice; a request that failed before that (exit code 3) is tried again. `send --dry-run` types the message, checks it, clears the field and does not click Send.
 
 What the page tells Pinterest about messages is held back: read marks, the cleared badge, accepted requests, deleted conversations. The one exception is the message you asked for, and it leaves only when the page's request holds exactly your conversation and text, with nothing attached.
 
 ### Local service
 
 ```sh
-PINTEREST_AUTOMATION_TOKEN=<at least 24 characters> pinterest-automation serve --port 8800
+export PINTEREST_AUTOMATION_TOKEN="$(openssl rand -hex 24)"
+uv run pinterest-automation serve --port 8800
 ```
 
 The service keeps one headless browser open per account and listens on 127.0.0.1 only. Every request needs `Authorization: Bearer <token>`.

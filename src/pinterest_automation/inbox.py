@@ -17,7 +17,7 @@ from urllib.parse import parse_qsl, unquote, urlencode, urlparse
 from inbox_automation import Client, InboxError, Network, before_time, page_size
 from inbox_automation.browser import one
 from inbox_automation.cli import main as run
-from inbox_automation.client import PAGE, message_time
+from inbox_automation.client import PAGE, accepted_message, message_time
 
 from . import human, inbox_parse as parse
 
@@ -35,12 +35,13 @@ MESSAGE_ADDRESS = re.compile(r"/v3/(conversations|contact_requests|users/contact
 END = "-end-"
 NOT_FOUND, NO_SESSION = 240, 2   # Pinterest's own error numbers
 LOOK_EVERY = 30                  # seconds between two requests for the list; the page itself refreshes it every quarter of an hour
+ANSWER_WITHIN = 20               # seconds for one whole answer
 MAX_TEXT = 1000
 TRIES = 2                        # typing one message; nothing is sent before the field holds exactly the text
 KEPT = 50                        # conversations whose place in the history is remembered
 
-FETCH = """async ([url, headers]) => {
-  const answer = await fetch(url, {headers, credentials: 'include'});
+FETCH = """async ([url, headers, limit]) => {
+  const answer = await fetch(url, {headers, credentials: 'include', signal: AbortSignal.timeout(limit)});
   return [answer.status, answer.url, await answer.text()];
 }"""
 # null: the page has another form. An empty object: nobody is signed in.
@@ -231,7 +232,7 @@ class Pinterest(Client):
         options = options | ({"bookmarks": [bookmark]} if bookmark else {})
         data = json.dumps({"options": options, "context": {}}, separators=(",", ":"))
         address = f"{self.origin}/resource/{name}/get/?" + urlencode({"source_url": "/", "data": data, "_": int(time.time() * 1000)})
-        return answered(*await self.page.evaluate(FETCH, [address, self.headers]))
+        return answered(*await self.page.evaluate(FETCH, [address, self.headers, ANSWER_WITHIN * 1000]))
 
     async def _list(self, bookmark=None) -> tuple[list, str | None]:
         found, following = await self._ask(LIST, {"field_set_key": "default"}, bookmark)
@@ -338,7 +339,7 @@ class Pinterest(Client):
                 await page.goto(f"{self.origin}/?" + urlencode({"tab": "inbox", "conversation_id": conversation}), wait_until="domcontentloaded",
                                 timeout=self.timeout * 1000)
             response = await history.value
-            body = await response.text()
+            body = await asyncio.wait_for(response.text(), ANSWER_WITHIN)
         except Exception:
             raise blocked(page.url) or InboxError("PAGE_CHANGED", "Pinterest did not open this conversation.", 3) from None
         answered(response.status, response.url, body)
@@ -371,13 +372,15 @@ class Pinterest(Client):
         await self._uncovered(button, "the Send button")
         if before_send is None:
             return None
+        known = {item["id"] for item in await self.messages(conversation)}
         # before_send is called by _guard, when the message is about to leave.
         letter = self._letter = Letter(conversation, text, before_send)
+        clicked = int(time.time() * 1000)
         try:
             async with page.expect_response(lambda r: called(r.request)[:2] == (HISTORY, "create"), timeout=self.timeout * 1000) as answer:
                 await button.click()
             response = await answer.value
-            body = await response.text()
+            body = await asyncio.wait_for(response.text(), ANSWER_WITHIN)
         except Exception:
             if letter.gone:
                 raise InboxError("SUBMISSION_UNCERTAIN", "Pinterest did not confirm the send; look at the conversation before another request.", 4) from None
@@ -393,8 +396,10 @@ class Pinterest(Client):
                 raise
             raise InboxError("SEND_REJECTED", f"{error} Look at the conversation.", 4) from None
         sent = sent if isinstance(sent, dict) else {}
-        # Accepted, but in an unknown form: the id is missing, the message is not.
-        return {"id": parse.message_id(sent if parse.created(sent) else sent | {"created_ms": time.time() * 1000}), "created_at": parse.iso(parse.created(sent))}
+        if parse.created(sent) and sent.get("id"):
+            return {"id": parse.message_id(sent), "created_at": parse.iso(parse.created(sent))}
+        # Accepted, but in an unknown form: the conversation itself names the message.
+        return await accepted_message(self, conversation, text, clicked, known)
 
     @staticmethod
     async def _uncovered(control, description):

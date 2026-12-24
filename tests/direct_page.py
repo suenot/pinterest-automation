@@ -3,11 +3,13 @@
 from datetime import datetime, timezone
 from email.utils import format_datetime
 import json
+import time
 from urllib.parse import parse_qsl, urlparse
 
 from pinterest_automation.inbox import API, FETCH, HISTORY, LIST, REQUESTS
 
 HOME = "https://www.pinterest.com/"
+UNNAMED = "accepted without a name"  # Pinterest takes this text and does not name the message
 ME, ANN, BOB = "100", "200", "300"
 USERS = {ME: ("max", "Max Owner"), ANN: ("ann_lee", "Ann Lee"), BOB: ("bob", "")}
 HEADERS = {"accept": "application/json, text/javascript, */*, q=0.01", "x-requested-with": "XMLHttpRequest", "x-app-version": "abc", "cookie": "secret", "referer": HOME}
@@ -49,6 +51,7 @@ class Mailbox:
     def __init__(self, threads, requests=()):
         self.threads, self.requests, self.refusal = threads, list(requests), None
         self.asked, self.wrote, self.sent = [], [], []
+        self.lost = False  # an unnamed message does not show up in the conversation
 
     def read(self, address: str) -> tuple[int, dict]:
         url = urlparse(address)
@@ -76,6 +79,10 @@ class Mailbox:
         self.wrote.append((name, action, options))
         if (name, action) == (HISTORY, "create"):
             self.sent.append(options)
+            if options["text"] == UNNAMED:
+                if not self.lost:
+                    self.threads[options["conversation_id"]]["messages"].insert(0, raw_message(8, int(time.time() * 1000), ME, UNNAMED))
+                return success({})
             return failure(*self.refusal) if self.refusal else success(raw_message(999, 90_500, ME, options["text"]))
         return success(None)
 
@@ -103,7 +110,7 @@ class Page:
     async def evaluate(self, script, argument=None):
         if script != FETCH:
             return self.viewer
-        url, self.headers = argument
+        url, self.headers, _ = argument
         if self.status != 200:
             return [self.status, url, "<html>"]
         status, answer = self.mailbox.read(url)
