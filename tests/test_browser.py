@@ -199,7 +199,8 @@ async def test_ai_unreadable_and_prep_selector_cannot_click_publish(browser, tmp
 async def test_uncertain_outcome_keeps_one_click(browser, state, arguments, attribute, value):
     context, fixture, session = browser
     setattr(fixture, attribute, value)
-    arguments.timeout_seconds = 15
+    # the flow types and clicks at a human pace: about 12 s before the click on Publish, more on a busy machine
+    arguments.timeout_seconds = 30
     output, code = await publish(state, arguments, session)
     assert code == 4 and output["status"] == "uncertain" and fixture.clicks == 1
     again, code = await publish(state, arguments, session)
