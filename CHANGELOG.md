@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows Keep
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-24
+
+### Fixed
+
+- A direct message is sent in about ten seconds instead of about thirty. The click into the message field drew the way of the hand twice: once by this package in about 28 steps, and once more by Camoufox for every one of those steps.
+
 ## [0.4.0] - 2026-12-24
 
 ### Added

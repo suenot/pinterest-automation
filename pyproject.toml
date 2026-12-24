@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pinterest-automation"
-version = "0.4.0"
+version = "0.4.1"
 description = "Pinterest from your own account: direct messages, and publishing video Pins"
 readme = "README.md"
 requires-python = ">=3.12,<3.14"

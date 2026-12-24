@@ -355,7 +355,7 @@ class Pinterest(Client):
     async def _post(self, page, editor, conversation, text, before_send):
         await self._uncovered(editor, "the message field")
         for _ in range(TRIES):
-            await human.click(page, editor)
+            await editor.click(timeout=self.timeout * 1000)  # Camoufox itself draws the way of the hand to it
             await human.settle(page)
             await human.type_message(page, text)
             await page.wait_for_timeout(500)

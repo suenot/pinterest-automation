@@ -100,7 +100,7 @@ The journal keeps a digest of each message, not its text.
 
 Checked on the live site with an empty inbox: signing in with a saved session, asking for the conversations and message requests, and typing a message without sending it. Reading real conversations and sending were so far checked only in the real browser against an invented page built like Pinterest's.
 
-Text messages of up to 1000 characters in existing conversations; most emoji count as two. A message takes about half a minute, a long one about a minute, because it is typed key by key in a tab of its own. Shared Pins, boards and profiles are listed by name; they are not downloaded or sent. Accept a message request on Pinterest before answering it.
+Text messages of up to 1000 characters in existing conversations; most emoji count as two. A message takes about ten seconds, a long one up to a minute, because it is typed key by key in a tab of its own. Shared Pins, boards and profiles are listed by name; they are not downloaded or sent. Accept a message request on Pinterest before answering it.
 
 Whether Pinterest marks a conversation as read when its messages are asked for is not known. So nothing in the background reads a conversation: only `messages` does.
 
