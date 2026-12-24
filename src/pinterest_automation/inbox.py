@@ -339,7 +339,7 @@ class Pinterest(Client):
                 await page.goto(f"{self.origin}/?" + urlencode({"tab": "inbox", "conversation_id": conversation}), wait_until="domcontentloaded",
                                 timeout=self.timeout * 1000)
             response = await history.value
-            body = await response.text()
+            body = await asyncio.wait_for(response.text(), ANSWER_WITHIN)
         except Exception:
             raise blocked(page.url) or InboxError("PAGE_CHANGED", "Pinterest did not open this conversation.", 3) from None
         answered(response.status, response.url, body)
@@ -372,6 +372,7 @@ class Pinterest(Client):
         await self._uncovered(button, "the Send button")
         if before_send is None:
             return None
+        known = {item["id"] for item in await self.messages(conversation)}
         # before_send is called by _guard, when the message is about to leave.
         letter = self._letter = Letter(conversation, text, before_send)
         clicked = int(time.time() * 1000)
@@ -379,7 +380,7 @@ class Pinterest(Client):
             async with page.expect_response(lambda r: called(r.request)[:2] == (HISTORY, "create"), timeout=self.timeout * 1000) as answer:
                 await button.click()
             response = await answer.value
-            body = await response.text()
+            body = await asyncio.wait_for(response.text(), ANSWER_WITHIN)
         except Exception:
             if letter.gone:
                 raise InboxError("SUBMISSION_UNCERTAIN", "Pinterest did not confirm the send; look at the conversation before another request.", 4) from None
@@ -398,7 +399,7 @@ class Pinterest(Client):
         if parse.created(sent) and sent.get("id"):
             return {"id": parse.message_id(sent), "created_at": parse.iso(parse.created(sent))}
         # Accepted, but in an unknown form: the conversation itself names the message.
-        return await accepted_message(self, conversation, text, clicked)
+        return await accepted_message(self, conversation, text, clicked, known)
 
     @staticmethod
     async def _uncovered(control, description):

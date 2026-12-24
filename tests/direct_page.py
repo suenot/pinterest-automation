@@ -51,6 +51,7 @@ class Mailbox:
     def __init__(self, threads, requests=()):
         self.threads, self.requests, self.refusal = threads, list(requests), None
         self.asked, self.wrote, self.sent = [], [], []
+        self.lost = False  # an unnamed message does not show up in the conversation
 
     def read(self, address: str) -> tuple[int, dict]:
         url = urlparse(address)
@@ -79,7 +80,8 @@ class Mailbox:
         if (name, action) == (HISTORY, "create"):
             self.sent.append(options)
             if options["text"] == UNNAMED:
-                self.threads[options["conversation_id"]]["messages"].insert(0, raw_message(8, int(time.time() * 1000), ME, UNNAMED))
+                if not self.lost:
+                    self.threads[options["conversation_id"]]["messages"].insert(0, raw_message(8, int(time.time() * 1000), ME, UNNAMED))
                 return success({})
             return failure(*self.refusal) if self.refusal else success(raw_message(999, 90_500, ME, options["text"]))
         return success(None)
